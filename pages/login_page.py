@@ -38,15 +38,11 @@ class LoginPage(BasePage):
             return False
 
     def login(self, email: str, password: str, *, popup_timeout_ms: int = 3_000) -> None:
-        logger.info("Logging in to PCMS...")
-        try:
-            self.submit_email(email)
-            self.submit_password(password)
-            expect(self.page).to_have_title(self.expected_title)
-            self.dismiss_optional_popup(timeout_ms=popup_timeout_ms)
-            logger.info("Successfully logged in.")
-        except Exception as e:
-            logger.error(f"Error logging in: {e}")
+        self.submit_email(email)
+        self.submit_password(password)
+        expect(self.page).to_have_title(self.expected_title)
+        self.dismiss_optional_popup(timeout_ms=popup_timeout_ms)
+        logger.info("Successfully logged in.")
 
     def __repr__(self):
         raise NotImplementedError
