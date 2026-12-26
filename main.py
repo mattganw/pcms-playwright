@@ -1,12 +1,12 @@
 import argparse
 import importlib
 import logging
-from pathlib import Path
-from typing import Callable
+from contextlib import contextmanager
 
-from playwright.sync_api import Playwright, sync_playwright
+from playwright.sync_api import Page, sync_playwright
 
-WorkflowRunner = Callable[[Playwright, bool | None], None]
+from config.settings import settings
+from pages.login_page import LoginPage
 
 logging.basicConfig(
     level=logging.INFO,
@@ -14,41 +14,42 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def discover_workflows() -> dict[str, WorkflowRunner]:
-    workflows: dict[str, WorkflowRunner] = {}
-    workflow_dir = Path(__file__).parent / "workflows"
+@contextmanager
+def logged_in_page(headless: bool):
+    """ Yield an authenticated Playwright page and close browser resources on exit. """
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=headless)
+        context = browser.new_context(base_url=str(settings.base_url))
+        page: Page = context.new_page()
+        try:
+            LoginPage(page).open().login(
+                email=settings.email_address.get_secret_value(),
+                password=settings.password.get_secret_value(),
+            )
+            yield page
+        finally:
+            context.close()
+            browser.close()
 
-    for file in sorted(workflow_dir.glob("*.py")):
-        if file.name.startswith("_"):
-            continue
-        module = importlib.import_module(f"workflows.{file.stem}")
-        runner = getattr(module, "run", None)
-        if callable(runner):
-            workflows[file.stem] = runner
+def run_workflow(workflow_name: str, headless: bool) -> None:
+    """ Import and execute a workflow module using an authenticated page. """
+    module = importlib.import_module(f"workflows.{workflow_name}")
+    with logged_in_page(headless=headless) as page:
+        module.run(page=page)
 
-    return workflows
-
-def build_parser(workflow_names: list[str]) -> argparse.ArgumentParser:
-    """ Build parser to accept workflow/*.py and --headless"""
-    parser = argparse.ArgumentParser(description="Playwright Automation CLI")
-    parser.add_argument("workflow", choices=workflow_names)
+def main() -> None:
+    """Parse CLI arguments and run the requested workflow."""
+    parser = argparse.ArgumentParser(description="Run a workflow.")
+    parser.add_argument("workflow", help="Module name under workflows/, e.g. add_warrant_tags")
     parser.add_argument(
         "--headless",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="Override settings.headless (--headless or --no-headless).",
+        help="Override HEADLESS from .env (--headless or --no-headless).",
     )
-    return parser
-
-def main() -> None:
-    workflows = discover_workflows()
-    parser = build_parser(list(workflows.keys()))
     args = parser.parse_args()
-
-    print(workflows)
-    runner = workflows[args.workflow]
-    with sync_playwright() as playwright:
-        runner(playwright, args.headless)
+    is_headless = settings.headless if args.headless is None else args.headless
+    run_workflow(args.workflow, headless=is_headless)
 
 if __name__ == "__main__":
     main()
