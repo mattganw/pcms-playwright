@@ -1,21 +1,54 @@
+import argparse
+import importlib
+import logging
+from pathlib import Path
+from typing import Callable
+
 from playwright.sync_api import Playwright, sync_playwright
-from config.settings import settings
-from pages.login_page import LoginPage
 
+WorkflowRunner = Callable[[Playwright, bool | None], None]
 
-def run(playwright: Playwright) -> None:
-    browser = playwright.chromium.launch(headless=False, slow_mo=1000)
-    context = browser.new_context()
-    page = context.new_page()
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(name)s | %(funcName)s | %(levelname)s | %(message)s",
+)
+logger = logging.getLogger(__name__)
 
-    login_page = LoginPage(page)
-    login_page.open(str(settings.base_url)).login(
-        email=settings.email_address.get_secret_value(),
-        password=settings.password.get_secret_value(),
+def discover_workflows() -> dict[str, WorkflowRunner]:
+    workflows: dict[str, WorkflowRunner] = {}
+    workflow_dir = Path(__file__).parent / "workflows"
+
+    for file in sorted(workflow_dir.glob("*.py")):
+        if file.name.startswith("_"):
+            continue
+        module = importlib.import_module(f"workflows.{file.stem}")
+        runner = getattr(module, "run", None)
+        if callable(runner):
+            workflows[file.stem] = runner
+
+    return workflows
+
+def build_parser(workflow_names: list[str]) -> argparse.ArgumentParser:
+    """ Build parser to accept workflow/*.py and --headless"""
+    parser = argparse.ArgumentParser(description="Playwright Automation CLI")
+    parser.add_argument("workflow", choices=workflow_names)
+    parser.add_argument(
+        "--headless",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Override settings.headless (--headless or --no-headless).",
     )
+    return parser
 
-    context.close()
-    browser.close()
+def main() -> None:
+    workflows = discover_workflows()
+    parser = build_parser(list(workflows.keys()))
+    args = parser.parse_args()
 
-with sync_playwright() as playwright:
-    run(playwright)
+    print(workflows)
+    runner = workflows[args.workflow]
+    with sync_playwright() as playwright:
+        runner(playwright, args.headless)
+
+if __name__ == "__main__":
+    main()
