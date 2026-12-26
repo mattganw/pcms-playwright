@@ -9,7 +9,7 @@ class LoginPage(BasePage):
 
     def __init__(self, page: Page) -> None:
         super().__init__(page=page)
-        self.expected_title: str = "PCMS | Suffolk County"
+        self.expected_title: str = "NYPTI - Dashboard"
 
         self.email_input = page.get_by_role("textbox", name="Enter email address to login")
         self.continue_btn = page.get_by_role("button", name="Continue")
