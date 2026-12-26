@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     base_url: HttpUrl
     email_address: SecretStr
     password: SecretStr
+    headless: bool
 
 
 settings = Settings()
