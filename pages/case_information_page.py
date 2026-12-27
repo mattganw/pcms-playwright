@@ -164,6 +164,7 @@ class CaseInformationPage(BasePage):
                 curr_investigators.add(investigator)
             except Exception as e:
                 logger.error(f"Error adding investigator {investigator} to defendant_id={self.defendant_id}: {e}")
+                continue
 
         if not added_investigators:
             logger.info(f"No investigators were added to defendant_id={self.defendant_id}")
@@ -198,6 +199,7 @@ class CaseInformationPage(BasePage):
                 curr_adas.add(ada)
             except Exception as e:
                 logger.error(f"Error adding ADA {ada} to defendant_id={self.defendant_id}: {e}")
+                continue
 
         if not added_adas:
             logger.info(f"No ADA's were added to defendant_id={self.defendant_id}")
