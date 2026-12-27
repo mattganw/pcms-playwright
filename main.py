@@ -1,7 +1,9 @@
+# main.py
 import argparse
 import importlib
 import logging
 from contextlib import contextmanager
+import pandas as pd
 
 from playwright.sync_api import Page, sync_playwright
 
@@ -32,10 +34,22 @@ def logged_in_page(headless: bool):
             browser.close()
 
 def run_workflow(workflow_name: str, headless: bool) -> None:
-    """ Import and execute a workflow module using an authenticated page. """
+    """ Import and execute a workflow module, skipping login if prepare() returns empty DataFrame. """
     module = importlib.import_module(f"workflows.{workflow_name}")
+
+    prepare = getattr(module, "prepare", None)
+    data: pd.DataFrame | None = prepare() if callable(prepare) else None
+
+    # If a workflow returns a DataFrame and it's empty, exit before Playwright starts.
+    if data is not None and data.empty:
+        logger.info("Workflow %s has no rows to process; skipping login.", workflow_name)
+        return
+
     with logged_in_page(headless=headless) as page:
-        module.run(page=page)
+        if data is None:
+            module.run(page=page)
+        else:
+            module.run(page=page, df=data)
 
 def main() -> None:
     """Parse CLI arguments and run the requested workflow."""
