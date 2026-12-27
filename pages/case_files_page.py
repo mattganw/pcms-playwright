@@ -12,7 +12,7 @@ class CaseFilesPage(BasePage):
     TABLE_SELECTOR = "table.media-library.table"
     MANAGER_BASE_URL = "https://manager.prod.dems.nypti.org"
 
-    def __init__(self, page: Page, defendant_id: int = 20593190):
+    def __init__(self, page: Page, defendant_id: int):
         super().__init__(page=page)
         self.defendant_id = defendant_id
         self.path = f"/Defendant/{defendant_id}/Attachment/Index"
