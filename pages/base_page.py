@@ -15,7 +15,7 @@ class BasePage:
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}(path={self.path})"
 
-    def fill_dropdown(self, dropdown: Locator, value: str, timeout: float = 5_000) -> None:
+    def fill_dropdown(self, dropdown: Locator, value: str, timeout: float = 2_500) -> None:
         """ Fills a PCMS dropdown """
         
         # Open the dropdown if it isn't already expanded
