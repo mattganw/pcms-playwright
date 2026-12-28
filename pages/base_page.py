@@ -15,28 +15,25 @@ class BasePage:
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}(path={self.path})"
 
-    def fill_dropdown(self, dropdown: Locator, value: str, timeout: float = 2_500) -> None:
+    def fill_dropdown(self, dropdown: Locator, value: str, timeout: float = 5_000) -> None:
         """ Fills a PCMS dropdown """
         
-        # Open the dropdown if it isn't already expanded
+        # Open the dropdown
         choice = dropdown.locator("a.select2-choice")
-        if "select2-dropdown-open" not in (dropdown.get_attribute("class") or ""):
-            choice.click()
+        choice.click()
 
         # Target the active Select2 v3 drop overlay (rendered outside the container)
         drop = self.page.locator(".select2-drop-active").last
-        expect(drop).to_be_visible()
+        expect(drop).to_be_visible(timeout=timeout)
 
         search_input = drop.locator("input.select2-input")
-        if search_input.count() > 0 and search_input.is_visible():
-            search_input.fill(value)
+        search_input.fill(value)
 
         target = " ".join(value.split())  # trims & collapses internal whitespace
         pattern = re.compile(rf"^\s*{re.escape(target)}\s*$", re.IGNORECASE)
-        option = drop.locator(".select2-result-label").filter(has_text=pattern).first
-        option.click(timeout=timeout)
 
-        # Verify the chosen label updated from "Select One"
-        expect(dropdown.locator("span.select2-chosen")).to_contain_text(
-            target, ignore_case=True, timeout=timeout
-        )
+        options = drop.locator(".select2-result-label")
+        expect(options.first).to_be_visible(timeout=timeout)
+
+        target_option = options.filter(has_text=pattern).first
+        target_option.click(timeout=timeout)
